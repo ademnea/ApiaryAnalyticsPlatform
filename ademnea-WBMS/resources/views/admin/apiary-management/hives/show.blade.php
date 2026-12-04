@@ -94,6 +94,8 @@
             </div>
         </div>
 
+        @include('admin.apiary-management.hives._sound-card')
+
         <div class="card mb-3">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span><i class="bi bi-shield-exclamation me-1"></i>Anomalies</span>

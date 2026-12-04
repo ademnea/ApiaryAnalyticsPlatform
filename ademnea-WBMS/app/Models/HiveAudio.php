@@ -6,6 +6,7 @@ use App\Casts\UtcDateTime;
 use App\Contracts\MediaUploadStorageContract;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class HiveAudio extends Model
 {
@@ -31,6 +32,12 @@ class HiveAudio extends Model
     public function device(): BelongsTo
     {
         return $this->belongsTo(IotDevice::class, 'device_id');
+    }
+
+    /** The sound classifier's verdict, once this recording has been sent for analysis. */
+    public function analysis(): HasOne
+    {
+        return $this->hasOne(HiveAudioAnalysis::class, 'hive_audio_id');
     }
 
     public function getUrlAttribute(): string
