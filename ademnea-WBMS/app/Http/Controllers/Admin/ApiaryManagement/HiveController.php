@@ -12,6 +12,7 @@ use App\Http\Requests\ApiaryManagement\StoreHiveRequest;
 use App\Http\Requests\ApiaryManagement\UpdateHiveRequest;
 use App\Models\Apiary;
 use App\Models\Hive;
+use App\Services\AudioClassification\HiveAudioClassificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -59,14 +60,15 @@ class HiveController extends Controller
             ->with('success', "Hive \"{$hive->hybrid_identifier}\" registered.");
     }
 
-    public function show(Hive $hive, AnomalyStatusContract $anomalyStatus): View
+    public function show(Hive $hive, AnomalyStatusContract $anomalyStatus, HiveAudioClassificationService $soundClassifier): View
     {
         $hive = $this->registrationService->getHiveWithAllData($hive->id);
 
         $hasUnresolvedAnomalies = $anomalyStatus->hasUnresolvedAnomalies($hive->id);
         $latestAnomalies = $anomalyStatus->latestAnomalies($hive->id, 5);
+        $soundSummary = $soundClassifier->hiveSummary($hive->id, days: 7);
 
-        return view('admin.apiary-management.hives.show', compact('hive', 'hasUnresolvedAnomalies', 'latestAnomalies'));
+        return view('admin.apiary-management.hives.show', compact('hive', 'hasUnresolvedAnomalies', 'latestAnomalies', 'soundSummary'));
     }
 
     public function edit(Hive $hive): View

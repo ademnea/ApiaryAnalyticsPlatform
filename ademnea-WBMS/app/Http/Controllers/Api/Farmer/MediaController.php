@@ -49,6 +49,7 @@ class MediaController extends Controller
                 $this->pageSize($request, 8, 50)
             ),
             localizeCaptureTime: true,
+            withSoundAnalysis: true,
         );
     }
 
@@ -67,14 +68,21 @@ class MediaController extends Controller
      * One shape for all three media types. Audio previously returned a bare
      * list of at most 20 items with no meta and ignored per_page, forcing the
      * client to special-case it.
+     *
+     * Audio items carry `analysis`: null until the recording has been sent to
+     * the sound classifier, then HiveAudioAnalysis::toApiArray().
      */
-    private function paginated(LengthAwarePaginator $page, bool $localizeCaptureTime = false): JsonResponse
+    private function paginated(LengthAwarePaginator $page, bool $localizeCaptureTime = false, bool $withSoundAnalysis = false): JsonResponse
     {
-        $items = collect($page->items())->map(function ($media) use ($localizeCaptureTime) {
+        $items = collect($page->items())->map(function ($media) use ($localizeCaptureTime, $withSoundAnalysis) {
             $item = $media->toArray();
             $item['url'] = $media->file_path
                 ? $this->storage->publicUrl($media->file_path)
                 : null;
+
+            if ($withSoundAnalysis) {
+                $item['analysis'] = $media->analysis?->toApiArray();
+            }
 
             if ($localizeCaptureTime) {
                 foreach (['recorded_at', 'created_at'] as $timestamp) {

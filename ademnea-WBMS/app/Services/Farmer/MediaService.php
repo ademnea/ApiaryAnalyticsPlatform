@@ -31,13 +31,14 @@ class MediaService
      *
      * Paginated like photos and video. This previously returned a plain array
      * capped at 20 rows, ignoring per_page and giving the client no way to
-     * reach older recordings.
+     * reach older recordings. Each recording carries its sound analysis.
      */
     public function getAudio(Farmer $farmer, int $hiveId, int $perPage = 8): LengthAwarePaginator
     {
         $this->verifyHiveOwnership($farmer, $hiveId);
 
         return HiveAudio::where('hive_id', $hiveId)
+            ->with('analysis')
             ->orderBy('created_at', 'desc')
             ->paginate($perPage);
     }

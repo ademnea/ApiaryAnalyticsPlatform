@@ -144,6 +144,9 @@
                                             <dd class="tabular">{{ $length($item->duration_seconds) }}</dd>
                                         @endif
                                     </dl>
+                                    @if($kind === MediaKind::Audio)
+                                        @include('admin.monitoring._audio-analysis', ['analysis' => $item->analysis])
+                                    @endif
                                 </div>
                             </article>
                         </li>

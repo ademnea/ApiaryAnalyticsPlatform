@@ -41,3 +41,11 @@ Schedule::job(new PruneTelemetryHistory())->daily();
 
 // Sanctum issues farmer tokens with a 30-day expiry; clear out the dead rows.
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+// Hive sound classification on RunPod. Every run collects finished jobs (their
+// results expire about 30 minutes after they end); the command itself decides
+// whether enough recordings are waiting to be worth a batch.
+Schedule::command('hive-audio:classify')
+    ->everyFiveMinutes()
+    ->withoutOverlapping(15)
+    ->when(fn () => (bool) config('services.audio_classifier.enabled'));
