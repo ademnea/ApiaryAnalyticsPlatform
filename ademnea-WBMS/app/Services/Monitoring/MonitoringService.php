@@ -399,12 +399,13 @@ class MonitoringService
         ];
     }
 
-    /** Pinned with `upto` exactly like readings(). */
+    /** Pinned with `upto` exactly like readings(). Audio clips carry their sound analysis. */
     public function mediaGallery(MediaKind $kind, MonitoringFilters $filters, ?int $latestId = null): LengthAwarePaginator
     {
         return $filters->applyTo($kind->modelClass()::query())
             ->when($filters->upto, fn (Builder $q, int $id) => $q->where('id', '<=', $id))
             ->with(self::DISPLAY_RELATIONS)
+            ->when($kind === MediaKind::Audio, fn (Builder $q) => $q->with('analysis'))
             ->orderByDesc('recorded_at')
             ->orderByDesc('id')
             ->paginate(24)

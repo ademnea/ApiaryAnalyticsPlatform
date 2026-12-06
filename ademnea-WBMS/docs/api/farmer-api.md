@@ -184,6 +184,34 @@ date filters and `per_page` do not change that result.
 `GET /hives/{hive_id}/latest` returns `hive_id`, the latest `temperature`,
 `humidity`, `co2`, and `weight` readings (each may be null), and `fetched_at`.
 
+### Hive sound analysis
+
+Each item from `GET /hives/{hive_id}/audio` carries an `analysis` object, or
+`null` if the recording was never sent to the sound classifier (recordings
+captured before the classifier was switched on are never sent).
+
+```json
+"analysis": {
+  "status": "completed",
+  "primary_label": "active_colony",
+  "primary_label_name": "Active colony",
+  "percentages": {"active_colony": 100, "inactive_hive": 0, "swarming": 0, "quacking_queen_bee": 0},
+  "clips": 2,
+  "timeline": [{"clip": 1, "start_seconds": 0, "end_seconds": 5, "predictions": {"active_colony": true, "inactive_hive": false, "swarming": false, "quacking_queen_bee": false}}],
+  "beta_warning": "quacking_queen_bee: Beta - may have false positives",
+  "model_sha256": "6df9b9ee9bc3",
+  "analysed_at": "2026-12-04T12:05:00+03:00"
+}
+```
+
+- `status` is `submitted` (waiting for the classifier), `completed`, or
+  `failed`. Only `completed` fills `percentages` and `timeline`.
+- `percentages` is the share of 5-second clips in which each condition was
+  detected. `primary_label` is the condition with the largest share; it is
+  `null` (shown as "No clear pattern") when no condition was detected.
+- The classifier is still being tested. Show its result as a beta indicator,
+  not as a diagnosis.
+
 ### Hive location
 
 `PUT /hives/{hive_id}/location` accepts:

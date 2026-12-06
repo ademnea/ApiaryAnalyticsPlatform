@@ -6,6 +6,7 @@ use App\Contracts\MediaUploadStorageContract;
 use App\Models\Apiary;
 use App\Models\Hive;
 use App\Models\HiveAudio;
+use App\Models\HiveAudioAnalysis;
 use App\Models\HivePhoto;
 use App\Models\IotDevice;
 use Carbon\CarbonImmutable;
@@ -133,5 +134,60 @@ class MediaTest extends FarmerApiTestCase
         $this->authed($user)
             ->getJson("/api/v1/farmer/hives/{$theirHive->id}/photos")
             ->assertStatus(404);
+    }
+
+    public function test_audio_carries_its_sound_analysis_without_internal_fields(): void
+    {
+        config(['app.local_timezone' => 'Africa/Kampala']);
+
+        [$user, $farmer] = $this->makeFarmer();
+        $hive = $this->hiveOwnedBy($farmer->id);
+        $device = IotDevice::factory()->create();
+
+        $analysed = HiveAudio::create([
+            'hive_id' => $hive->id,
+            'device_id' => $device->id,
+            'file_path' => 'media/analysed.wav',
+            'recorded_at' => CarbonImmutable::parse('2026-12-04 08:00:00', 'UTC'),
+            'created_at' => CarbonImmutable::parse('2026-12-04 11:00:00', 'Africa/Kampala'),
+        ]);
+        HiveAudio::create([
+            'hive_id' => $hive->id,
+            'device_id' => $device->id,
+            'file_path' => 'media/not-analysed.wav',
+            'recorded_at' => CarbonImmutable::parse('2026-12-04 07:00:00', 'UTC'),
+            'created_at' => CarbonImmutable::parse('2026-12-04 10:00:00', 'Africa/Kampala'),
+        ]);
+        HiveAudioAnalysis::create([
+            'hive_audio_id' => $analysed->id,
+            'hive_id' => $hive->id,
+            'status' => HiveAudioAnalysis::STATUS_COMPLETED,
+            'attempts' => 1,
+            'runpod_job_id' => 'job-secret',
+            'primary_label' => 'active_colony',
+            'result' => [
+                'duration_seconds' => 10.0,
+                'clips' => 2,
+                'percentages' => ['active_colony' => 100.0, 'inactive_hive' => 0.0, 'swarming' => 0.0, 'quacking_queen_bee' => 0.0],
+                'timeline' => [],
+                'beta_warning' => 'quacking_queen_bee: Beta - may have false positives',
+            ],
+            'model_sha256' => '6df9b9ee9bc3',
+            'completed_at' => CarbonImmutable::parse('2026-12-04 12:05:00', 'Africa/Kampala'),
+        ]);
+
+        $response = $this->authed($user)
+            ->getJson("/api/v1/farmer/hives/{$hive->id}/audio")
+            ->assertOk()
+            ->assertJsonPath('data.0.analysis.status', 'completed')
+            ->assertJsonPath('data.0.analysis.primary_label', 'active_colony')
+            ->assertJsonPath('data.0.analysis.primary_label_name', 'Active colony')
+            ->assertJsonPath('data.0.analysis.percentages.active_colony', 100)
+            ->assertJsonPath('data.0.analysis.clips', 2)
+            ->assertJsonPath('data.0.analysis.analysed_at', '2026-12-04T12:05:00+03:00')
+            ->assertJsonPath('data.1.analysis', null);
+
+        $this->assertArrayNotHasKey('runpod_job_id', $response->json('data.0.analysis'));
+        $this->assertStringNotContainsString('job-secret', $response->getContent());
     }
 }
