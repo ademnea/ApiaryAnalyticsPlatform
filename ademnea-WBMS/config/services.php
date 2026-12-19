@@ -49,6 +49,10 @@ return [
         'max_delivery_attempts' => (int) env('IOT_MAX_DELIVERY_ATTEMPTS', 5),
         'sqs_queue_url' => env('IOT_SQS_QUEUE_URL'),
         'aws_region' => env('AWS_DEFAULT_REGION', 'eu-north-1'),
+        // Read here, not by the AWS SDK from the environment: with the config
+        // cached in production, .env values never reach getenv().
+        'aws_key' => env('AWS_ACCESS_KEY_ID'),
+        'aws_secret' => env('AWS_SECRET_ACCESS_KEY'),
         'verify_ssl' => (bool) env('AWS_VERIFY_SSL', true),
     ],
 
