@@ -5,11 +5,14 @@ namespace App\Console\Commands;
 use App\Contracts\IotQueueTransportContract;
 use App\Services\Iot\IotIngestEnvelopeProcessor;
 use Illuminate\Console\Command;
+use Illuminate\Support\Sleep;
 use Throwable;
 
 class IotQueueWorkerCommand extends Command
 {
-    protected $signature = 'iot:work {--wait=10 : Seconds to block waiting for a message before polling again}';
+    protected $signature = 'iot:work
+        {--wait=10 : Seconds to block waiting for a message before polling again}
+        {--stop-when-empty : Stop once the queue is empty, e.g. to drain a backlog by hand}';
     protected $description = 'Continuously consumes raw IoT envelopes from the queue transport (Redis mock or SQS) and processes them.';
 
     private const RESOURCE_MAP = [
@@ -22,6 +25,11 @@ class IotQueueWorkerCommand extends Command
 
     public function handle(IotQueueTransportContract $transport, IotIngestEnvelopeProcessor $processor): int
     {
+        // bootstrap/app.php sets a 300-second limit for every request, artisan
+        // commands included. PHP counts CPU time against it, so this endless
+        // loop used to be killed after a few hours of idle polling.
+        set_time_limit(0);
+
         // Finish the current message before exiting when systemd/supervisor/deploys stop us.
         $this->trap([SIGTERM, SIGINT], function () {
             $this->shouldStop = true;
@@ -30,9 +38,23 @@ class IotQueueWorkerCommand extends Command
         $this->info('Worker started. Driver: '.config('services.iot.queue_driver'));
 
         while (! $this->shouldStop) {
-            $message = $transport->pop((int) $this->option('wait'));
+            try {
+                $message = $transport->pop((int) $this->option('wait'));
+            } catch (Throwable $e) {
+                // A dropped connection or network timeout: wait and poll again
+                // instead of exiting, so a flaky link can't stop ingestion.
+                $this->error('Queue receive failed: '.$e->getMessage());
+                report($e);
+                Sleep::for(5)->seconds();
+
+                continue;
+            }
 
             if (! $message) {
+                if ($this->option('stop-when-empty')) {
+                    break;
+                }
+
                 continue;
             }
 
