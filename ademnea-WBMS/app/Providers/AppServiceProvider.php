@@ -46,6 +46,8 @@ class AppServiceProvider extends ServiceProvider
                     $cfg['sqs_queue_url'],
                     $cfg['aws_region'],
                     $cfg['verify_ssl'],
+                    $cfg['aws_key'],
+                    $cfg['aws_secret'],
                 ),
                 default => new \App\Services\Iot\Transport\RedisIotQueueTransport(
                     $cfg['queue_name'],
